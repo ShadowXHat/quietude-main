@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Shell } from '@/components/layout/Shell';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { useUserStore } from '@/store/user';
 import { DropZone } from '@/components/upload/DropZone';
 import { PasteArea } from '@/components/upload/PasteArea';
@@ -28,8 +29,6 @@ import {
   analyzeFile,
   processFile,
   quickAnalyze,
-  getMockAnalysis,
-  hasApiKeys,
   isMultimodalSupported,
 } from '@/lib/gemini';
 
@@ -68,15 +67,20 @@ export default function DashboardPage() {
   return (
     <Shell>
       <div>
-        {/* Greeting */}
-        <div className="mb-8">
-          <h1 className="font-display text-3xl text-text tracking-tight">
-            {getGreeting(studyTime)}, {name || 'there'}
-          </h1>
-          <p className="text-text-soft text-base mt-1">
-            {getSubGreeting(hasActivePath, studyTime)}
-          </p>
-        </div>
+        <PageHeader 
+          title={`${getGreeting(studyTime)}, ${name || 'there'}`}
+          description={getSubGreeting(hasActivePath, studyTime)}
+          stats={[
+            { label: 'Active Paths', value: paths.filter(p => p.status === 'active').length, icon: BookOpen, color: 'text-emerald-500' },
+            { label: 'Quizzes', value: sessions.length, icon: Trophy, color: 'text-accent' },
+            { label: 'Goals', value: name ? 'Daily' : 'Set goal', icon: Star, color: 'text-yellow-500' },
+          ]}
+          statLayout={{
+            gapDesktop: 12,
+            iconGapDesktop: 4,
+            offsets: [-3, -4, -24, -11],
+          }}
+        />
 
         {hasActivePath ? (
           <ActiveDashboard />
@@ -416,8 +420,8 @@ function ActiveDashboard() {
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: 20 }}
                   className={cn(
-                    "flex items-center gap-3 p-4 bg-surface/50 border rounded-xl transition-colors cursor-pointer",
-                    isSelected ? "border-accent/50 bg-accent/5" : "border-border hover:border-text-muted/30"
+                    "flex items-center gap-3 p-4 bg-surface border rounded-xl transition-colors cursor-pointer",
+                    isSelected ? "border-accent/50 bg-accent/5" : "border-border hover:border-text-muted"
                   )}
                   onClick={() => togglePathSelection(path.id)}
                 >
@@ -429,8 +433,8 @@ function ActiveDashboard() {
                   </div>
                   
                   <div className="flex-1 min-w-0">
-                    <h3 className="font-medium text-text-muted truncate">{path.subject}</h3>
-                    <p className="text-xs text-text-muted/70">
+                    <h3 className="font-medium text-text truncate">{path.subject}</h3>
+                    <p className="text-xs text-text-soft">
                       {progress.completed}/{progress.total} topics completed
                     </p>
                   </div>
@@ -440,8 +444,8 @@ function ActiveDashboard() {
                       e.stopPropagation();
                       handleRestoreSubject(path.id);
                     }}
-                    className="px-3 py-1.5 text-xs rounded-lg border border-border text-text-muted 
-                               hover:text-text hover:border-text-muted transition-colors"
+                    className="px-3 py-1.5 text-xs rounded-lg border border-border text-text-soft 
+                               hover:text-text hover:border-text-soft transition-colors"
                   >
                     Restore
                   </button>
@@ -453,7 +457,7 @@ function ActiveDashboard() {
       </AnimatePresence>
 
       {/* Active Subjects List */}
-      <div className="space-y-3">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {activePaths.map((path) => {
           const progress = getPathProgress(path);
           const isActive = path.id === learningPath.id;
@@ -469,33 +473,33 @@ function ActiveDashboard() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               className={cn(
-                "relative p-5 bg-surface border rounded-xl transition-all",
+                "relative p-6 flex flex-col justify-between bg-surface border border-border rounded-2xl transition-all duration-300",
                 isActive 
-                  ? "border-accent/40 shadow-sm ring-1 ring-accent/20" 
-                  : "border-border hover:border-text-muted/30"
+                  ? "ring-1 ring-accent/30 shadow-[0_4px_24px_rgba(var(--accent),0.1)] hover:shadow-[0_8px_32px_rgba(var(--accent),0.15)]" 
+                  : "hover:bg-surface/80 hover:border-border/80 hover:-translate-y-0.5 hover:shadow-md"
               )}
             >
               {/* Active indicator */}
               {isActive && (
-                <div className="absolute top-3 right-3 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide 
-                                bg-accent/10 text-accent rounded-full">
+                <div className="absolute top-4 right-4 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider 
+                                bg-accent/10 border border-accent/20 text-accent rounded-full shadow-sm">
                   Active
                 </div>
               )}
               
               {/* Completed badge */}
               {progress.isComplete && (
-                <div className="absolute top-3 right-3 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide 
-                                bg-correct/10 text-correct rounded-full flex items-center gap-1">
-                  <Check size={10} />
+                <div className="absolute top-4 right-4 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider 
+                                bg-correct/10 text-correct rounded-full flex items-center gap-1 shadow-sm">
+                  <Check size={12} strokeWidth={3} />
                   Complete
                 </div>
               )}
               
-              <div className="flex items-start gap-4">
+              <div className="flex items-start gap-4 mb-6">
                 <div className="flex-1 min-w-0">
-                  <h3 className="font-display text-lg text-text truncate pr-20">{path.subject}</h3>
-                  <p className="text-sm text-text-soft mt-0.5">
+                  <h3 className="font-display text-2xl text-text truncate pr-20">{path.subject}</h3>
+                  <p className="text-sm font-medium text-text-soft mt-1">
                     {progress.isComplete 
                       ? `All ${progress.total} topics completed`
                       : `Next: ${nextTopic?.title}`
@@ -524,45 +528,41 @@ function ActiveDashboard() {
               </div>
               
               {/* Actions */}
-              <div className="flex items-center justify-between mt-4 pt-4 border-t border-border">
+              <div className="mt-auto flex items-center justify-between pt-4 border-t border-border">
                 <button
                   onClick={() => {
                     handleSwitchSubject(path.id);
                     navigate('/learn');
                   }}
                   className={cn(
-                    "px-6 py-2 rounded-lg text-sm font-medium transition-all",
+                    "px-7 py-2.5 rounded-lg text-sm font-bold transition-all duration-200 active:scale-95 shadow-sm",
                     progress.isComplete
-                      ? "bg-surface border border-border text-text hover:border-text-muted"
-                      : "bg-accent text-accent-text hover:opacity-90"
+                      ? "bg-bg-2 text-text hover:bg-bg-2/80"
+                      : "bg-accent text-accent-text hover:brightness-110 hover:shadow-accent/20"
                   )}
                 >
                   {progress.isComplete ? 'Review' : 'Continue'}
                 </button>
                 
                 {/* Desktop: Show buttons directly */}
-                <div className="hidden md:flex items-center gap-2">
+                <div className="hidden sm:flex items-center gap-2">
                   <button
                     onClick={() => handleArchiveSubject(path.id)}
-                    className="flex items-center gap-1.5 px-3 py-2 text-sm text-text-muted hover:text-text 
-                               bg-surface border border-border rounded-lg hover:border-text-muted transition-colors"
+                    className="flex flex-col sm:flex-row items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-text-muted hover:text-text hover:bg-bg-2 rounded-lg transition-colors active:scale-95"
                   >
-                    <Archive size={14} />
-                    <span>Archive</span>
+                    <Archive size={16} />
                   </button>
                   <button
                     onClick={() => handleDeleteSubject(path.id)}
-                    className="flex items-center gap-1.5 px-3 py-2 text-sm text-incorrect/80 hover:text-incorrect 
-                               bg-surface border border-border rounded-lg hover:border-incorrect/50 transition-colors"
+                    className="flex flex-col sm:flex-row items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-incorrect/70 hover:text-incorrect hover:bg-incorrect/10 rounded-lg transition-colors active:scale-95"
                   >
-                    <Trash2 size={14} />
-                    <span>Delete</span>
+                    <Trash2 size={16} />
                   </button>
                 </div>
 
                 {/* Mobile: Show dropdown menu */}
                 <DropdownMenu>
-                  <DropdownMenuTrigger className="md:hidden p-2 text-text-muted hover:text-text hover:bg-bg-2 rounded-lg transition-colors">
+                  <DropdownMenuTrigger className="sm:hidden p-2 text-text-muted hover:text-text hover:bg-bg-2 rounded-lg transition-colors active:scale-95">
                     <ChevronDown size={16} />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
@@ -635,29 +635,24 @@ function EmptyDashboard({ onNewSubjectCreated }: EmptyDashboardProps = {}) {
     try {
       let analysisResult;
 
-      if (hasApiKeys()) {
-        // Use real API
-        if (content.length > 2000) {
-          analysisResult = await analyzeContent(content);
-        } else {
-          const quickResult = await quickAnalyze(content);
-          analysisResult = {
-            needsStudyPlan: false,
-            subject: quickResult.subject,
-            educationLevel: 'Undergraduate',
-            topicType: 'mixed',
-            topics: [{
-              id: 1,
-              title: quickResult.title,
-              difficulty: quickResult.difficulty,
-              estimatedQuestions: quickResult.estimatedQuestions,
-              summary: quickResult.summary,
-            }],
-          };
-        }
+      // Use real API
+      if (content.length > 2000) {
+        analysisResult = await analyzeContent(content);
       } else {
-        // Use mock data for demo
-        analysisResult = getMockAnalysis(content);
+        const quickResult = await quickAnalyze(content);
+        analysisResult = {
+          needsStudyPlan: false,
+          subject: quickResult.subject,
+          educationLevel: 'Undergraduate',
+          topicType: 'mixed',
+          topics: [{
+            id: 1,
+            title: quickResult.title,
+            difficulty: quickResult.difficulty,
+            estimatedQuestions: quickResult.estimatedQuestions,
+            summary: quickResult.summary,
+          }],
+        };
       }
 
       // Create a learning path from the analysis
@@ -743,7 +738,7 @@ function EmptyDashboard({ onNewSubjectCreated }: EmptyDashboardProps = {}) {
         clearInterval(progressInterval);
         setUploadState((prev) => ({ ...prev, progress: 100 }));
         processContent(text, file.name);
-      } else if (hasApiKeys() && isMultimodalSupported(file.type)) {
+      } else if (isMultimodalSupported(file.type)) {
         // For images, PDFs, audio - use Gemini multimodal
         clearInterval(progressInterval);
         setUploadState((prev) => ({
@@ -890,114 +885,68 @@ function EmptyDashboard({ onNewSubjectCreated }: EmptyDashboardProps = {}) {
         status: 'processing',
       });
 
-      if (hasApiKeys()) {
-        let analysisResult;
-        
-        if (videoInfo.transcript.length > 2000) {
-          analysisResult = await analyzeContent(videoInfo.transcript);
-        } else {
-          const quickResult = await quickAnalyze(videoInfo.transcript);
-          analysisResult = {
-            needsStudyPlan: false,
-            subject: quickResult.subject,
-            educationLevel: 'Undergraduate',
-            topicType: 'mixed',
-            topics: [{
-              id: 1,
-              title: quickResult.title,
-              difficulty: quickResult.difficulty,
-              estimatedQuestions: quickResult.estimatedQuestions,
-              summary: quickResult.summary,
-            }],
-          };
-        }
-
-        const pathId = `path_${Date.now()}`;
-        const learningPath = {
-          id: pathId,
-          user_id: 'local',
-          title: videoInfo.title,
-          subject: analysisResult.subject || videoInfo.title,
-          education_level: analysisResult.educationLevel,
-          topic_type: analysisResult.topicType,
-          needs_study_plan: analysisResult.needsStudyPlan,
-          source_type: 'youtube' as const,
-          source_url: getYouTubeUrl(videoInfo.videoId),
-          topics: analysisResult.topics.map((t) => ({
-            id: `topic_${t.id}`,
-            path_id: pathId,
-            title: t.title,
-            difficulty: t.difficulty,
-            estimated_questions: t.estimatedQuestions,
-            order_index: t.id,
-            is_locked: t.id > 1,
-            summary: t.summary,
-            source_content: videoInfo.transcript,
-          })),
-          source_text: videoInfo.transcript,
-          source_file_name: `YouTube: ${videoInfo.title}`,
-          status: 'active' as const,
-          created_at: new Date().toISOString(),
-        };
-
-        setLearningPath(learningPath);
-        setUploadState((prev) => ({
-          ...prev,
-          status: 'complete',
-          isUploading: false,
-        }));
-
-        toast.success('YouTube video analyzed successfully!');
-        onNewSubjectCreated?.();
-        
-        setTimeout(() => {
-          navigate('/learn');
-        }, 500);
+      let analysisResult;
+      
+      if (videoInfo.transcript.length > 2000) {
+        analysisResult = await analyzeContent(videoInfo.transcript);
       } else {
-        const mockResult = getMockAnalysis(videoInfo.transcript);
-        
-        const pathId = `path_${Date.now()}`;
-        const learningPath = {
-          id: pathId,
-          user_id: 'local',
-          title: videoInfo.title,
-          subject: mockResult.subject || videoInfo.title,
-          education_level: mockResult.educationLevel,
-          topic_type: mockResult.topicType,
-          needs_study_plan: mockResult.needsStudyPlan,
-          source_type: 'youtube' as const,
-          source_url: getYouTubeUrl(videoInfo.videoId),
-          topics: mockResult.topics.map((t) => ({
-            id: `topic_${t.id}`,
-            path_id: pathId,
-            title: t.title,
-            difficulty: t.difficulty,
-            estimated_questions: t.estimatedQuestions,
-            order_index: t.id,
-            is_locked: t.id > 1,
-            summary: t.summary,
-            source_content: videoInfo.transcript,
-          })),
-          source_text: videoInfo.transcript,
-          source_file_name: `YouTube: ${videoInfo.title}`,
-          status: 'active' as const,
-          created_at: new Date().toISOString(),
+        const quickResult = await quickAnalyze(videoInfo.transcript);
+        analysisResult = {
+          needsStudyPlan: false,
+          subject: quickResult.subject,
+          educationLevel: 'Undergraduate',
+          topicType: 'mixed',
+          topics: [{
+            id: 1,
+            title: quickResult.title,
+            difficulty: quickResult.difficulty,
+            estimatedQuestions: quickResult.estimatedQuestions,
+            summary: quickResult.summary,
+          }],
         };
-
-        setLearningPath(learningPath);
-        setUploadState((prev) => ({
-          ...prev,
-          status: 'complete',
-          isUploading: false,
-        }));
-
-        toast.success('YouTube video processed!');
-        onNewSubjectCreated?.();
-        
-        setTimeout(() => {
-          navigate('/learn');
-        }, 500);
       }
+
+      const pathId = `path_${Date.now()}`;
+      const learningPath = {
+        id: pathId,
+        user_id: 'local',
+        title: videoInfo.title,
+        subject: analysisResult.subject || videoInfo.title,
+        education_level: analysisResult.educationLevel,
+        topic_type: analysisResult.topicType,
+        needs_study_plan: analysisResult.needsStudyPlan,
+        source_type: 'youtube' as const,
+        source_url: getYouTubeUrl(videoInfo.videoId),
+        topics: analysisResult.topics.map((t) => ({
+          id: `topic_${t.id}`,
+          path_id: pathId,
+          title: t.title,
+          difficulty: t.difficulty,
+          estimated_questions: t.estimatedQuestions,
+          order_index: t.id,
+          is_locked: t.id > 1,
+          summary: t.summary,
+          source_content: videoInfo.transcript,
+        })),
+        source_text: videoInfo.transcript,
+        source_file_name: `YouTube: ${videoInfo.title}`,
+        status: 'active' as const,
+        created_at: new Date().toISOString(),
+      };
+
+      setLearningPath(learningPath);
+      setUploadState((prev) => ({
+        ...prev,
+        status: 'complete',
+        isUploading: false,
+      }));
+
+      toast.success('YouTube video analyzed successfully!');
+      onNewSubjectCreated?.();
+      
+      setTimeout(() => {
+        navigate('/learn');
+      }, 500);
     } catch (error) {
       const ytError = error as YouTubeError;
       const errorMessage = ytError.userMessage || 'Failed to fetch transcript. Please try another video.';
@@ -1158,7 +1107,7 @@ function EmptyDashboard({ onNewSubjectCreated }: EmptyDashboardProps = {}) {
                       exit={{ opacity: 0, x: 20 }}
                       className={cn(
                         "flex items-center gap-3 p-4 bg-surface border rounded-xl transition-colors cursor-pointer",
-                        isSelected ? "border-accent/50 bg-accent/5" : "border-border hover:border-text-muted/30"
+                        isSelected ? "border-accent/50 bg-accent/5" : "border-border hover:border-text-muted"
                       )}
                       onClick={() => togglePathSelection(path.id)}
                     >
@@ -1171,7 +1120,7 @@ function EmptyDashboard({ onNewSubjectCreated }: EmptyDashboardProps = {}) {
                       
                       <div className="flex-1 min-w-0">
                         <h3 className="font-medium text-text truncate">{path.subject}</h3>
-                        <p className="text-xs text-text-muted">
+                        <p className="text-xs text-text-soft">
                           {progress.completed}/{progress.total} topics completed
                         </p>
                       </div>
@@ -1181,8 +1130,8 @@ function EmptyDashboard({ onNewSubjectCreated }: EmptyDashboardProps = {}) {
                           e.stopPropagation();
                           handleRestoreSubject(path.id);
                         }}
-                        className="px-3 py-1.5 text-xs rounded-lg border border-border text-text-muted 
-                                   hover:text-text hover:border-text-muted transition-colors"
+                        className="px-3 py-1.5 text-xs rounded-lg border border-border text-text-soft 
+                                   hover:text-text hover:border-text-soft transition-colors"
                       >
                         Restore
                       </button>

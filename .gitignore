@@ -9,10 +9,14 @@ lerna-debug.log*
 
 node_modules
 dist
+.agents
+SECURITY_AUDIT_REPORT.md
 dist-ssr
 *.local
 Re-vision-kokothon--main
-
+/Focus
+moodist-main
+DISCUSS
 # Environment files
 .env
 .env.local
@@ -28,3 +32,4 @@ Re-vision-kokothon--main
 *.njsproj
 *.sln
 *.sw?
+.vercel

@@ -13,9 +13,14 @@ import {
   deleteLearningPath,
   deleteQuizSession,
   deleteNote,
+  saveFlashcardDeck,
+  saveFlashcard,
+  saveFlashcardsBatch,
+  deleteFlashcardDeck,
+  deleteFlashcard,
   fetchAllUserData,
 } from './firestore';
-import type { AppLearningPath, AppQuizSession, AppNote } from './types';
+import type { AppLearningPath, AppQuizSession, AppNote, AppFlashcardDeck, AppFlashcard } from './types';
 import { get, set, clear } from 'idb-keyval';
 
 // ============================================
@@ -33,8 +38,48 @@ export function subscribeSyncStatus(listener: (status: SyncStatus) => void): () 
   };
 }
 
+let activeSyncs = 0;
+let syncTimer: ReturnType<typeof setTimeout> | null = null;
+let currentStatus: SyncStatus = 'idle';
+
 function notifySyncStatus(status: SyncStatus): void {
-  syncListeners.forEach(l => l(status));
+  if (status === 'syncing') {
+    activeSyncs++;
+    if (activeSyncs === 1) {
+      if (syncTimer) clearTimeout(syncTimer);
+      syncTimer = setTimeout(() => {
+        currentStatus = 'syncing';
+        syncListeners.forEach((l) => l('syncing'));
+        syncTimer = null;
+      }, 400); // 400ms delay to prevent quick yellow dot flashes
+    }
+  } else if (status === 'idle') {
+    if (activeSyncs > 0) activeSyncs--;
+    
+    if (activeSyncs === 0) {
+      if (syncTimer) {
+        clearTimeout(syncTimer);
+        syncTimer = null;
+      }
+      if (currentStatus !== 'idle') {
+        currentStatus = 'idle';
+        syncListeners.forEach((l) => l('idle'));
+      }
+    }
+  } else if (status === 'error') {
+    if (activeSyncs > 0) activeSyncs--;
+    
+    if (syncTimer) {
+      clearTimeout(syncTimer);
+      syncTimer = null;
+    }
+    
+    currentStatus = 'error';
+    syncListeners.forEach((l) => l('error'));
+  } else {
+    currentStatus = status;
+    syncListeners.forEach((l) => l(status));
+  }
 }
 
 // ============================================
@@ -47,7 +92,6 @@ function notifySyncStatus(status: SyncStatus): void {
 export async function clearAllIndexedDB(): Promise<void> {
   try {
     await clear();
-    console.log('[Sync] Cleared IndexedDB');
   } catch (err) {
     console.error('[Sync] Failed to clear IndexedDB:', err);
   }
@@ -59,7 +103,6 @@ export async function clearAllIndexedDB(): Promise<void> {
 export async function clearSyncQueue(): Promise<void> {
   // With Firestore, we don't have a manual sync queue
   // Firestore handles offline persistence automatically
-  console.log('[Sync] Sync queue cleared (Firestore handles offline automatically)');
 }
 
 // ============================================
@@ -89,15 +132,12 @@ export async function syncLearningPath(path: AppLearningPath, userId: string): P
  */
 export async function syncQuizSession(session: AppQuizSession, userId: string): Promise<void> {
   if (!isFirebaseConfigured() || !navigator.onLine) {
-    console.log('[Sync] Skipping quiz session sync (offline or not configured)');
     return;
   }
   
   try {
     notifySyncStatus('syncing');
-    console.log('[Sync] Syncing quiz session to server:', { sessionId: session.id, userId });
     await saveQuizSession(userId, session);
-    console.log('[Sync] Quiz session synced successfully');
     notifySyncStatus('idle');
   } catch (err) {
     console.error('[Sync] Failed to sync quiz session:', err);
@@ -124,10 +164,83 @@ export async function syncNote(note: AppNote, userId: string): Promise<void> {
 }
 
 /**
+ * Sync a flashcard deck to Firestore
+ */
+export async function syncFlashcardDeck(deck: AppFlashcardDeck, userId: string): Promise<void> {
+  if (!isFirebaseConfigured() || !navigator.onLine) {
+    return;
+  }
+  
+  try {
+    notifySyncStatus('syncing');
+    await saveFlashcardDeck(userId, deck);
+    notifySyncStatus('idle');
+  } catch (err) {
+    console.error('[Sync] Failed to sync flashcard deck:', err);
+    notifySyncStatus('error');
+  }
+}
+
+/**
+ * Sync a flashcard to Firestore
+ */
+export async function syncFlashcard(card: AppFlashcard, userId: string): Promise<void> {
+  if (!isFirebaseConfigured() || !navigator.onLine) {
+    return;
+  }
+  
+  try {
+    notifySyncStatus('syncing');
+    await saveFlashcard(userId, card);
+    notifySyncStatus('idle');
+  } catch (err) {
+    console.error('[Sync] Failed to sync flashcard:', err);
+    notifySyncStatus('error');
+  }
+}
+
+/**
+ * Sync multiple flashcards to Firestore in a batch
+ */
+export async function syncFlashcardsBatch(cards: AppFlashcard[], userId: string): Promise<void> {
+  if (!isFirebaseConfigured() || !navigator.onLine || cards.length === 0) {
+    return;
+  }
+  
+  try {
+    notifySyncStatus('syncing');
+    await saveFlashcardsBatch(userId, cards);
+    notifySyncStatus('idle');
+  } catch (err) {
+    console.error('[Sync] Failed to sync flashcards batch:', err);
+    notifySyncStatus('error');
+  }
+}
+
+/**
+ * Sync a discussion to Firestore
+ */
+export async function syncDiscussion(discussion: import('./types').AppDiscussion, userId: string): Promise<void> {
+  if (!isFirebaseConfigured() || !navigator.onLine) {
+    return;
+  }
+  
+  try {
+    notifySyncStatus('syncing');
+    const { saveDiscussion } = await import('./firestore');
+    await saveDiscussion(userId, discussion);
+    notifySyncStatus('idle');
+  } catch (err) {
+    console.error('[Sync] Failed to sync discussion:', err);
+    notifySyncStatus('error');
+  }
+}
+
+/**
  * Sync deletion to Firestore
  */
 export async function syncDelete(
-  table: 'learning_paths' | 'quiz_sessions' | 'notes',
+  table: 'learning_paths' | 'quiz_sessions' | 'notes' | 'flashcard_decks' | 'flashcards' | 'discussions',
   id: string,
   userId?: string
 ): Promise<void> {
@@ -149,6 +262,16 @@ export async function syncDelete(
       case 'notes':
         await deleteNote(userId, id);
         break;
+      case 'flashcard_decks':
+        await deleteFlashcardDeck(userId, id);
+        break;
+      case 'flashcards':
+        await deleteFlashcard(userId, id);
+        break;
+      case 'discussions':
+        const { deleteDiscussion } = await import('./firestore');
+        await deleteDiscussion(userId, id);
+        break;
     }
     
     notifySyncStatus('idle');
@@ -164,7 +287,7 @@ export async function syncDelete(
  */
 export async function removeFromSyncQueueByPathId(pathId: string): Promise<void> {
   // Firestore handles cascading deletes if needed
-  console.log(`[Sync] Path ${pathId} deleted, Firestore will handle cleanup`);
+  void pathId;
 }
 
 /**

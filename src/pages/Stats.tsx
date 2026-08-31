@@ -5,11 +5,14 @@ import { motion } from "framer-motion";
 import { ScoreChart } from "@/components/stats/ScoreChart";
 import { ActivityCalendar } from "@/components/stats/ActivityCalendar";
 import { SubjectTable } from "@/components/stats/SubjectTable";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { BookOpen, FileText, Target, Flame, Clock, Sun, Moon, Sunrise, Sunset } from "lucide-react";
+import { BookOpen, FileText, Target, Flame, Clock, Sun, Moon, Sunrise, Sunset, Layers, BarChart2, Star, Zap } from "lucide-react";
 import { useSessionsStore } from "@/store/sessions";
 import { useNotesStore } from "@/store/notes";
+import { useFlashcardsStore } from "@/store/flashcards";
 import { usePathsStore, selectActivePath } from "@/store/paths";
+import { getStudyStats } from "@/lib/srs";
 
 export default function StatsPage() {
   const navigate = useNavigate();
@@ -18,11 +21,15 @@ export default function StatsPage() {
   const sessions = useSessionsStore((s) => s.sessions);
   const { getStats } = useSessionsStore();
   const notes = useNotesStore((s) => s.notes);
+  const { cards: flashcards, decks: flashcardDecks } = useFlashcardsStore();
   // Subscribe directly to paths store for reactive learningPath
   const learningPath = usePathsStore(selectActivePath);
   // Get ALL paths for subjects performance
   const allPaths = usePathsStore((s) => s.paths);
   const setActivePath = usePathsStore((s) => s.setActivePath);
+  
+  // Calculate flashcard stats
+  const flashcardStats = useMemo(() => getStudyStats(flashcards), [flashcards]);
   
   // Calculate stats from real sessions
   const stats = useMemo(() => {
@@ -232,16 +239,24 @@ export default function StatsPage() {
         transition={{ duration: 0.4, ease: [0.4, 0, 0.2, 1] }}
         className="max-w-content mx-auto"
       >
-        <h1 className="font-display text-3xl text-text tracking-tight mb-2">Stats</h1>
-        <p className="text-text-soft text-base mb-8">Your learning progress at a glance.</p>
+        <PageHeader 
+          title="Stats"
+          description="Your learning progress at a glance. Analyze your performance and stay on track."
+          icon={BarChart2}
+          stats={[
+            { label: 'Accuracy', value: `${stats.avgScore}%`, icon: Target, color: 'text-incorrect' },
+            { label: 'Study Time', value: `${Math.round(sessions.length * 3 / 60)}h`, icon: Clock, color: 'text-accent' },
+            { label: 'Efficiency', value: `${Math.min(100, Math.round((stats.notesGenerated * 10) / (sessions.length || 1)))}%`, icon: Zap, color: 'text-correct' },
+          ]}
+        />
 
         {/* Summary numbers */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1 }}
-            className="bg-surface border border-border rounded-xl p-5"
+            className="bg-surface border border-border rounded-xl p-5 hover:shadow-md hover:border-accent/20 transition-all duration-300"
           >
             <div className="flex items-center gap-3 mb-2">
               <div className="w-10 h-10 rounded-lg bg-accent/10 flex items-center justify-center">
@@ -249,29 +264,29 @@ export default function StatsPage() {
               </div>
             </div>
             <p className="font-display text-3xl text-text">{stats.totalQuizzes}</p>
-            <p className="text-xs text-text-muted mt-1">Quizzes taken</p>
+            <p className="text-xs text-text-muted mt-1 whitespace-nowrap">Quizzes taken</p>
           </motion.div>
 
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.15 }}
-            className="bg-surface border border-border rounded-xl p-5"
+            className="bg-surface border border-border rounded-xl p-5 hover:shadow-md hover:border-accent/20 transition-all duration-300"
           >
             <div className="flex items-center gap-3 mb-2">
-              <div className="w-10 h-10 rounded-lg bg-accent/10 flex items-center justify-center">
-                <FileText className="w-5 h-5 text-accent" />
+              <div className="w-10 h-10 rounded-lg bg-blue-500/10 flex items-center justify-center">
+                <FileText className="w-5 h-5 text-blue-500" />
               </div>
             </div>
             <p className="font-display text-3xl text-text">{stats.notesGenerated}</p>
-            <p className="text-xs text-text-muted mt-1">Notes generated</p>
+            <p className="text-xs text-text-muted mt-1 whitespace-nowrap">Notes generated</p>
           </motion.div>
 
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.2 }}
-            className="bg-surface border border-border rounded-xl p-5"
+            className="bg-surface border border-border rounded-xl p-5 hover:shadow-md hover:border-correct/20 transition-all duration-300"
           >
             <div className="flex items-center gap-3 mb-2">
               <div className="w-10 h-10 rounded-lg bg-correct/10 flex items-center justify-center">
@@ -279,14 +294,14 @@ export default function StatsPage() {
               </div>
             </div>
             <p className="font-display text-3xl text-text">{stats.topicsMastered}</p>
-            <p className="text-xs text-text-muted mt-1">Topics mastered</p>
+            <p className="text-xs text-text-muted mt-1 whitespace-nowrap">Topics mastered</p>
           </motion.div>
 
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.25 }}
-            className="bg-surface border border-border rounded-xl p-5"
+            className="bg-surface border border-border rounded-xl p-5 hover:shadow-md hover:border-orange-500/20 transition-all duration-300"
           >
             <div className="flex items-center gap-3 mb-2">
               <div className="w-10 h-10 rounded-lg bg-orange-500/10 flex items-center justify-center">
@@ -294,9 +309,54 @@ export default function StatsPage() {
               </div>
             </div>
             <p className="font-display text-3xl text-text">{stats.streak} days</p>
-            <p className="text-xs text-text-muted mt-1">Current streak</p>
+            <p className="text-xs text-text-muted mt-1 whitespace-nowrap">Current streak</p>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.3 }}
+            className="bg-surface border border-border rounded-xl p-5 hover:shadow-md hover:border-accent/20 transition-all duration-300"
+          >
+            <div className="flex items-center gap-3 mb-2">
+              <div className="w-10 h-10 rounded-lg bg-violet-500/10 flex items-center justify-center">
+                <Layers className="w-5 h-5 text-violet-500" />
+              </div>
+            </div>
+            <p className="font-display text-3xl text-text">{flashcardStats.total}</p>
+            <p className="text-xs text-text-muted mt-1 whitespace-nowrap">Flashcards</p>
           </motion.div>
         </div>
+
+        {/* Flashcard Stats Section - only show if user has flashcards */}
+        {flashcards.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.35 }}
+            className="mb-8"
+          >
+            <h2 className="font-medium text-text mb-4">Flashcard Progress</h2>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="bg-surface border border-border rounded-xl p-4">
+                <p className="text-xs text-text-muted mb-1">Total Decks</p>
+                <p className="font-display text-2xl text-text">{flashcardDecks.length}</p>
+              </div>
+              <div className="bg-surface border border-border rounded-xl p-4">
+                <p className="text-xs text-text-muted mb-1">Due Today</p>
+                <p className="font-display text-2xl text-accent">{flashcardStats.dueToday}</p>
+              </div>
+              <div className="bg-surface border border-border rounded-xl p-4">
+                <p className="text-xs text-text-muted mb-1">Known Cards</p>
+                <p className="font-display text-2xl text-correct">{flashcardStats.known}</p>
+              </div>
+              <div className="bg-surface border border-border rounded-xl p-4">
+                <p className="text-xs text-text-muted mb-1">Accuracy</p>
+                <p className="font-display text-2xl text-text">{flashcardStats.accuracy.toFixed(0)}%</p>
+              </div>
+            </div>
+          </motion.div>
+        )}
 
         {/* Charts section - only show if we have data */}
         {hasData ? (
@@ -341,6 +401,7 @@ export default function StatsPage() {
                   onSubjectClick={(pathId) => {
                     // Set the clicked path as active and navigate to learn page
                     setActivePath(pathId);
+                    window.scrollTo(0, 0);
                     navigate('/learn');
                   }}
                 />
@@ -418,21 +479,35 @@ export default function StatsPage() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3 }}
-            className="bg-surface border border-border rounded-xl p-10 text-center"
+            className="relative bg-surface border border-border rounded-2xl p-10 text-center overflow-hidden"
           >
-            <div className="w-16 h-16 rounded-full bg-accent/10 flex items-center justify-center mx-auto mb-4">
-              <BookOpen className="w-8 h-8 text-accent" />
+            {/* Decorative elements */}
+            <div className="absolute top-6 left-8 text-accent/10">
+              <Target size={20} />
             </div>
+            <div className="absolute bottom-6 right-10 text-accent/8">
+              <Flame size={22} />
+            </div>
+            <div className="absolute top-1/2 right-6 w-16 h-16 rounded-full bg-accent/5 -translate-y-1/2" />
+            
+            <motion.div
+              initial={{ scale: 0.8, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ delay: 0.2, type: "spring", stiffness: 200 }}
+              className="relative w-16 h-16 rounded-2xl bg-gradient-to-br from-accent/15 to-accent/5 flex items-center justify-center mx-auto mb-5"
+            >
+              <BookOpen className="w-7 h-7 text-accent" />
+            </motion.div>
             <h3 className="font-display text-xl text-text mb-2">
               No stats yet
             </h3>
-            <p className="text-text-soft text-sm mb-6 max-w-sm mx-auto">
+            <p className="text-text-soft text-sm mb-6 max-w-sm mx-auto leading-relaxed">
               Complete your first quiz to start tracking your learning progress. We'll show you detailed charts and insights here.
             </p>
             <button
               onClick={() => navigate('/dashboard')}
               className="px-6 py-2.5 rounded-lg bg-accent text-accent-text text-sm font-medium
-                         hover:opacity-90 transition-opacity duration-150"
+                         hover:opacity-90 transition-opacity duration-150 shadow-sm"
             >
               Start Learning
             </button>
